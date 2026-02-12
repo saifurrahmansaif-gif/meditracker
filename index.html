@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Saifano MediTracker Ultimate</title>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        /* --- GENERAL APP STYLES (SCREEN) --- */
+        :root {
+            --primary: #c2185b;
+            --primary-dark: #8c0032;
+            --bg-body: #f4f6f8;
+            --bg-card: #ffffff;
+            --text-main: #2c3e50;
+            --border: #dfe6e9;
+            --sidebar-width: 260px;
+        }
+
+        [data-theme="dark"] {
+            --primary: #e91e63;
+            --bg-body: #121212;
+            --bg-card: #1e1e1e;
+            --text-main: #e0e0e0;
+            --border: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Hiding the print area on screen */
+        #printable-area { display: none; }
+
+        /* Sidebar & Main Layout */
+        .sidebar {
+            width: var(--sidebar-width);
+            background-color: var(--bg-card);
+            border-right: 1px solid var(--border);
+            display: flex; flex-direction: column; padding: 20px; z-index: 100;
+        }
+        .main-content {
+            flex: 1; padding: 25px; overflow-y: auto; position: relative;
+        }
+
+        /* Components */
+        .brand { font-size: 22px; font-weight: 800; color: var(--primary); margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
+        .nav-btn { background: transparent; border: none; width: 100%; padding: 12px; text-align: left; font-size: 15px; color: var(--text-main); cursor: pointer; border-radius: 8px; margin-bottom: 5px; display: flex; align-items: center; gap: 10px; opacity: 0.7; }
+        .nav-btn:hover, .nav-btn.active { background: var(--primary); color: white; opacity: 1; }
+        .card { background: var(--bg-card); border-radius: 12px; padding: 20px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .form-control { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-body); color: var(--text-main); box-sizing: border-box; margin-bottom: 10px; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .btn { padding: 10px 20px; background: var(--primary); color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .btn-outline { background: transparent; border: 1px solid var(--primary); color: var(--primary); }
+        .hidden { display: none !important; }
+
+        /* Timer */
+        .timer-box { margin-top: auto; background: var(--bg-body); padding: 15px; border-radius: 10px; text-align: center; border: 1px solid var(--border); }
+        .timer-display { font-size: 32px; font-weight: bold; font-family: monospace; margin: 10px 0; }
+
+        /* =========================================
+           PRINT STYLES (THE MAGIC PART) 
+           ========================================= */
+        @media print {
+            /* 1. Hide the Web App Interface */
+            .sidebar, .main-content, .export-controls, .timer-box { 
+                display: none !important; 
+            }
+            
+            /* 2. Reset Body */
+            body { 
+                background: white !important; 
+                height: auto !important; 
+                overflow: visible !important; 
+                color: black !important;
+            }
+
+            /* 3. Show and Style the Print Area */
+            #printable-area {
+                display: block !important;
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: 100%;
+                margin: 0;
+                padding: 0;
+            }
+
+            /* 4. Paper Prototype Styling */
+            .paper-container {
+                font-family: 'Arial', sans-serif;
+                padding: 20px;
+                border-left: 20px solid #555; /* Spiral Look */
+                min-height: 98vh;
+            }
+            
+            .p-header { border-bottom: 3px solid #c2185b; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 5px; }
+            .p-title { color: #c2185b; margin: 0; font-size: 28px; font-weight: bold; }
+            .p-meta { text-align: right; font-size: 12px; }
+            
+            .p-red-bar { 
+                background-color: #c2185b !important; 
+                -webkit-print-color-adjust: exact; 
+                print-color-adjust: exact;
+                color: white !important;
+                padding: 8px; 
+                display: flex; justify-content: space-between; 
+                font-weight: bold; border-radius: 5px 5px 0 0;
+            }
+            
+            .p-box { border: 1px solid #ccc; padding: 10px; margin-bottom: 15px; }
+            
+            .p-grid { display: flex; gap: 15px; }
+            .p-col-left { width: 60%; border-right: 2px solid #ccc; padding-right: 15px; }
+            .p-col-right { width: 40%; }
+            
+            .p-row { border-bottom: 1px solid #ddd; padding: 6px 0; display: flex; align-items: center; font-size: 13px; }
+            .p-label { font-size: 11px; color: #666; margin-bottom: 2px; }
+            .p-val { font-weight: bold; font-size: 14px; }
+            
+            .p-wasted { 
+                background-color: #ffebee !important; 
+                -webkit-print-color-adjust: exact;
+                border: 1px solid #ef9a9a; 
+                padding: 5px; margin-top: 10px;
+            }
+
+            /* Report Table Styling */
+            .report-table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+            .report-table th { background: #eee !important; -webkit-print-color-adjust: exact; border: 1px solid #333; padding: 5px; }
+            .report-table td { border: 1px solid #333; padding: 5px; text-align: center; }
+        }
+
+        @media (max-width: 768px) {
+            body { flex-direction: column; height: auto; }
+            .sidebar { width: 100%; padding: 10px; flex-direction: row; }
+            .timer-box { display: none; }
+            .grid-2 { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body data-theme="light">
+
+    <!-- SIDEBAR -->
+    <nav class="sidebar">
+        <div class="brand"><i class="fas fa-file-medical-alt"></i> Saifano MediTracker</div>
+        
+        <div>
+            <button class="nav-btn active" onclick="switchTab('planner')"><i class="fas fa-pen-fancy"></i> Daily Planner</button>
+            <button class="nav-btn" onclick="switchTab('history')"><i class="fas fa-chart-line"></i> History & Reports</button>
+            <button class="nav-btn" onclick="switchTab('vocab')"><i class="fas fa-book"></i> Vocab Bank</button>
+        </div>
+
+        <div class="timer-box">
+            <div style="font-size: 12px; font-weight:bold;">POMODORO TIMER</div>
+            <div class="timer-display" id="timerDisplay">25:00</div>
+            <div style="margin-bottom:10px;">
+                <input type="number" id="customTime" value="25" style="width:50px; text-align:center;"> min
+            </div>
+            <button class="btn" onclick="toggleTimer()" style="width:100%"><i class="fas fa-play" id="playIcon"></i> Start/Stop</button>
+        </div>
+    </nav>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+        
+        <div style="display:flex; justify-content:space-between; margin-bottom:20px;">
+            <div style="display:flex; gap:10px; align-items:center;">
+                <label>Date:</label>
+                <input type="date" id="currentDate" style="padding: 5px; border-radius: 5px; border:1px solid #ccc;">
+            </div>
+            <button class="btn btn-outline" onclick="toggleTheme()"><i class="fas fa-moon"></i></button>
+        </div>
+
+        <!-- TAB: PLANNER -->
+        <div id="tab-planner">
+            <div style="background:#e3f2fd; padding:15px; border-radius:10px; margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; border:1px solid #bbdefb;">
+                <span style="color:#0d47a1; font-weight:bold;"><i class="fas fa-print"></i> Ready to study?</span>
+                <button class="btn" onclick="printDaily()"><i class="fas fa-file-pdf"></i> Print Today's Page</button>
+            </div>
+
+            <div class="card">
+                <div style="display:flex; gap:15px; flex-wrap:wrap;">
+                    <div style="flex:1">
+                        <label>Target (Hrs)</label>
+                        <input type="number" id="targetHrs" class="form-control" oninput="autoSave()">
+                    </div>
+                    <div style="flex:1">
+                        <label>Achieved (Hrs)</label>
+                        <input type="number" id="achievedHrs" class="form-control" oninput="autoSave()">
+                    </div>
+                    <div style="flex:1">
+                        <label>Rating</label>
+                        <select id="rating" class="form-control" onchange="autoSave()">
+                            <option value="0">Select...</option>
+                            <option value="1">★ Poor</option>
+                            <option value="2">★★ Fair</option>
+                            <option value="3">★★★ Good</option>
+                            <option value="4">★★★★ Great</option>
+                            <option value="5">★★★★★ Excellent</option>
+                        </select>
+                    </div>
+                </div>
+                <input type="text" id="backlog" class="form-control" placeholder="Yesterday's Backlog / Notes" oninput="autoSave()" style="margin-top:10px;">
+            </div>
+
+            <div class="grid-2">
+                <div class="card">
+                    <h4>Schedule</h4>
+                    <div id="scheduleList"></div>
+                    <button class="btn btn-outline" style="width:100%; margin-top:5px;" onclick="addScheduleRow()">+ Add Row</button>
+                </div>
+
+                <div class="card">
+                    <h4>Activity Log</h4>
+                    <input type="text" id="liveClass" class="form-control" placeholder="Live Classes" oninput="autoSave()">
+                    <input type="text" id="exams" class="form-control" placeholder="Exams & Marks" oninput="autoSave()">
+                    <div style="margin: 10px 0;">
+                        <label>Prayers: </label>
+                        <input type="checkbox" id="pr_f" onchange="autoSave()"> F
+                        <input type="checkbox" id="pr_d" onchange="autoSave()"> D
+                        <input type="checkbox" id="pr_a" onchange="autoSave()"> A
+                        <input type="checkbox" id="pr_m" onchange="autoSave()"> M
+                        <input type="checkbox" id="pr_i" onchange="autoSave()"> I
+                    </div>
+                    <label style="color:var(--primary-dark)">Wasted Time:</label>
+                    <div style="display:flex; gap:5px;">
+                        <input type="text" id="wastedReason" class="form-control" placeholder="Reason" oninput="autoSave()">
+                        <input type="number" id="wastedHrs" class="form-control" style="width:80px" placeholder="Hrs" oninput="autoSave()">
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h4>Today's Vocab</h4>
+                <div style="display:flex; gap:10px;">
+                    <input type="text" id="v_word" class="form-control" placeholder="Word">
+                    <input type="text" id="v_mean" class="form-control" placeholder="Meaning">
+                    <button class="btn" onclick="addVocab()">Add</button>
+                </div>
+                <div id="dailyVocabList" style="margin-top:10px;"></div>
+            </div>
+        </div>
+
+        <!-- TAB: HISTORY -->
+        <div id="tab-history" class="hidden">
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <h3>Reports</h3>
+                    <div style="display:flex; gap:5px;">
+                        <button class="btn" onclick="printReport('week')">Print Weekly</button>
+                        <button class="btn" onclick="printReport('month')">Print Monthly</button>
+                    </div>
+                </div>
+                <div style="height: 300px; margin-top: 20px;">
+                    <canvas id="statsChart"></canvas>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h4>Data History</h4>
+                <table style="width:100%; text-align:left; border-collapse: collapse;">
+                    <thead>
+                        <tr style="border-bottom:2px solid #ccc;">
+                            <th style="padding:10px;">Date</th>
+                            <th>Target</th>
+                            <th>Achieved</th>
+                            <th>Rating</th>
+                            <th>Wasted</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB: VOCAB BANK -->
+        <div id="tab-vocab" class="hidden">
+            <div class="card">
+                <div style="display:flex; justify-content:space-between;">
+                    <h3>Vocabulary Bank</h3>
+                    <button class="btn btn-outline" onclick="toggleQuiz()">Toggle Quiz Mode</button>
+                </div>
+                <input type="text" id="searchVocab" class="form-control" placeholder="Search..." onkeyup="renderBank()">
+                <div id="bankList" style="margin-top:15px; max-height:400px; overflow-y:auto;"></div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- 
+        ====================================================
+        PRINTABLE AREA (Hidden on Screen, Visible on Print)
+        ====================================================
+    -->
+    <div id="printable-area">
+        <!-- Content will be injected here by JS -->
+    </div>
+
+    <!-- SCRIPTS -->
+    <script>
+        let db = JSON.parse(localStorage.getItem('saifanoDB')) || {};
+        let currentDate = new Date().toISOString().split('T')[0];
+        let quizMode = false;
+        let chartInstance = null;
+        let tInterval, tSec = 1500, tRunning = false;
+
+        // INIT
+        window.onload = () => {
+            document.getElementById('currentDate').value = currentDate;
+            loadDate(currentDate);
+            renderHistory();
+            document.getElementById('currentDate').addEventListener('change', (e) => {
+                currentDate = e.target.value;
+                loadDate(currentDate);
+            });
+        };
+
+        function switchTab(tab) {
+            document.querySelectorAll('[id^="tab-"]').forEach(d => d.classList.add('hidden'));
+            document.getElementById('tab-'+tab).classList.remove('hidden');
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            event.currentTarget.classList.add('active');
+            if(tab==='history') renderHistory();
+            if(tab==='vocab') renderBank();
+        }
+
+        // DATA LOGIC
+        function loadDate(date) {
+            if(!db[date]) db[date] = createEmptyEntry();
+            const d = db[date];
+            document.getElementById('targetHrs').value = d.target;
+            document.getElementById('achievedHrs').value = d.achieved;
+            document.getElementById('rating').value = d.rating;
+            document.getElementById('backlog').value = d.backlog;
+            document.getElementById('liveClass').value = d.logs.live;
+            document.getElementById('exams').value = d.logs.exams;
+            document.getElementById('wastedReason').value = d.logs.wastedReason;
+            document.getElementById('wastedHrs').value = d.logs.wastedHrs;
+            ['f','d','a','m','i'].forEach((k, i) => document.getElementById('pr_'+k).checked = d.logs.prayers[i]);
+            renderScheduleInput(d.schedule);
+            renderDailyVocab(d.vocab);
+        }
+
+        function autoSave() {
+            const entry = db[currentDate];
+            entry.target = document.getElementById('targetHrs').value;
+            entry.achieved = document.getElementById('achievedHrs').value;
+            entry.rating = document.getElementById('rating').value;
+            entry.backlog = document.getElementById('backlog').value;
+            entry.logs.live = document.getElementById('liveClass').value;
+            entry.logs.exams = document.getElementById('exams').value;
+            entry.logs.wastedReason = document.getElementById('wastedReason').value;
+            entry.logs.wastedHrs = document.getElementById('wastedHrs').value;
+            entry.logs.prayers = ['f','d','a','m','i'].map(k => document.getElementById('pr_'+k).checked);
+            entry.schedule = [];
+            document.querySelectorAll('.sched-row').forEach(row => {
+                entry.schedule.push({
+                    time: row.querySelector('.s-time').value,
+                    topic: row.querySelector('.s-topic').value,
+                    done: row.querySelector('.s-check').checked
+                });
+            });
+            localStorage.setItem('saifanoDB', JSON.stringify(db));
+        }
+
+        function createEmptyEntry() {
+            return {
+                target: '', achieved: '', rating: 0, backlog: '',
+                schedule: [{time:'', topic:'', done:false},{time:'', topic:'', done:false},{time:'', topic:'', done:false}],
+                vocab: [],
+                logs: { live:'', exams:'', wastedReason:'', wastedHrs:'', prayers:[false,false,false,false,false] }
+            };
+        }
+
+        // UI RENDERERS
+        function renderScheduleInput(arr) {
+            const list = document.getElementById('scheduleList');
+            list.innerHTML = '';
+            arr.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'sched-row';
+                div.style.display = 'flex'; div.style.gap='5px'; div.style.marginBottom='5px';
+                div.innerHTML = `
+                    <input type="text" class="form-control s-time" style="width:30%" value="${item.time}" placeholder="Time" oninput="autoSave()">
+                    <input type="text" class="form-control s-topic" value="${item.topic}" placeholder="Topic" oninput="autoSave()">
+                    <input type="checkbox" class="s-check" ${item.done?'checked':''} onchange="autoSave()" style="margin-top:10px;">
+                `;
+                list.appendChild(div);
+            });
+        }
+        function addScheduleRow() { db[currentDate].schedule.push({time:'', topic:'', done:false}); renderScheduleInput(db[currentDate].schedule); autoSave(); }
+        function addVocab() { const w = document.getElementById('v_word').value; const m = document.getElementById('v_mean').value; if(w) { db[currentDate].vocab.push({word:w, mean:m}); document.getElementById('v_word').value=''; document.getElementById('v_mean').value=''; renderDailyVocab(db[currentDate].vocab); autoSave(); } }
+        function renderDailyVocab(arr) { document.getElementById('dailyVocabList').innerHTML = arr.map(v => `<div style="border-bottom:1px solid #eee; padding:5px;"><b>${v.word}</b>: ${v.mean}</div>`).join(''); }
+        function renderBank() {
+            const list = document.getElementById('bankList');
+            const term = document.getElementById('searchVocab').value.toLowerCase();
+            let html = '';
+            Object.keys(db).sort().reverse().forEach(date => {
+                db[date].vocab.forEach(v => {
+                    if(v.word.toLowerCase().includes(term)) {
+                        html += `<div style="padding:8px; border-bottom:1px solid #eee; display:flex; justify-content:space-between;"><span><b>${v.word}</b> <small style="color:#888">(${date})</small></span><span class="${quizMode?'hidden':''}">${v.mean}</span></div>`;
+                    }
+                });
+            });
+            list.innerHTML = html;
+        }
+        function toggleQuiz() { quizMode = !quizMode; renderBank(); }
+
+        function renderHistory() {
+            const tbody = document.getElementById('historyTableBody'); tbody.innerHTML = '';
+            const dates = Object.keys(db).sort().reverse();
+            const labels = []; const dataAchieved = [];
+            dates.forEach(d => {
+                const entry = db[d];
+                tbody.innerHTML += `<tr><td style="padding:8px;">${d}</td><td>${entry.target||'-'}</td><td>${entry.achieved||'-'}</td><td>${'★'.repeat(entry.rating)}</td><td>${entry.logs.wastedHrs||'-'} hr</td></tr>`;
+                if(labels.length < 7) { labels.unshift(d.substring(5)); dataAchieved.unshift(entry.achieved || 0); }
+            });
+            if(chartInstance) chartInstance.destroy();
+            const ctx = document.getElementById('statsChart').getContext('2d');
+            chartInstance = new Chart(ctx, { type: 'line', data: { labels: labels, datasets: [{ label: 'Hours', data: dataAchieved, borderColor: '#c2185b', backgroundColor: 'rgba(194, 24, 91, 0.1)', fill: true }] } });
+        }
+
+        // ==========================================
+        //  PRINTING LOGIC (Paper Prototype)
+        // ==========================================
+        function printDaily() {
+            const d = db[currentDate];
+            const diff = (d.achieved - d.target).toFixed(1);
+            const prayers = ['Fajr','Dhuhr','Asr','Maghrib','Isha'];
+            const pStr = d.logs.prayers.map((v, i) => v?prayers[i]:'').filter(x=>x).join(', ');
+
+            let schedHtml = d.schedule.map(s => `
+                <div class="p-row">
+                    <div style="width:25%; font-weight:bold;">${s.time}</div>
+                    <div style="width:65%;">${s.topic}</div>
+                    <div style="width:10%; text-align:center;">${s.done?'✔':''}</div>
+                </div>
+            `).join('');
+
+            let vocabHtml = d.vocab.map(v => `<span style="margin-right:15px;">✔ <b>${v.word}</b></span>`).join('');
+
+            // Build the HTML strictly for printing
+            const html = `
+                <div class="paper-container">
+                    <div class="p-header">
+                        <h1 class="p-title">Saifano MediTracker</h1>
+                        <div class="p-meta">
+                            <i>Study Today, Save Lives Tomorrow.</i><br>
+                            <b>Date: ${currentDate}</b>
+                        </div>
+                    </div>
+
+                    <div class="p-red-bar">
+                        <span>Target: ${d.target} h</span>
+                        <span>Achieved: ${d.achieved} h</span>
+                        <span>Diff: ${diff>0?'+'+diff:diff} h</span>
+                        <span>Rating: ${'★'.repeat(d.rating)}</span>
+                    </div>
+
+                    <div class="p-box" style="margin-top:10px; background:#f9f9f9;">
+                        <strong>Backlog / Notes:</strong> ${d.backlog}
+                    </div>
+
+                    <div class="p-grid">
+                        <div class="p-col-left">
+                            <div style="background:#c2185b; color:white; padding:5px; text-align:center; font-weight:bold; -webkit-print-color-adjust: exact;">Schedule</div>
+                            ${schedHtml}
+                        </div>
+                        <div class="p-col-right">
+                            <div class="p-label">Live Class</div>
+                            <div class="p-val">${d.logs.live}</div><hr>
+                            <div class="p-label">Exams</div>
+                            <div class="p-val">${d.logs.exams}</div><hr>
+                            <div class="p-label">Prayers</div>
+                            <div class="p-val">${pStr}</div>
+                            
+                            <div class="p-wasted">
+                                <div class="p-label" style="color:#b71c1c">Wasted Time</div>
+                                <div style="color:#b71c1c; font-weight:bold;">${d.logs.wastedHrs}h (${d.logs.wastedReason})</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="margin-top:20px; border-top:2px solid #c2185b; padding-top:10px;">
+                        <h4 style="margin:0 0 10px 0; color:#c2185b;">Today's Vocabulary</h4>
+                        <div style="display:flex; flex-wrap:wrap;">${vocabHtml}</div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('printable-area').innerHTML = html;
+            window.print();
+        }
+
+        // ==========================================
+        //  PRINTING LOGIC (Reports)
+        // ==========================================
+        function printReport(type) {
+            const days = type==='week'?7:30;
+            const dates = Object.keys(db).sort().reverse().slice(0, days);
+            let rows = '';
+            let total = 0;
+            
+            dates.forEach(dt => {
+                const r = db[dt];
+                total += parseFloat(r.achieved||0);
+                rows += `<tr><td>${dt}</td><td>${r.target}</td><td>${r.achieved}</td><td>${'★'.repeat(r.rating)}</td><td>${r.logs.wastedHrs}</td></tr>`;
+            });
+
+            const html = `
+                <div class="paper-container">
+                    <div class="p-header">
+                        <h1 class="p-title">Saifano ${type.toUpperCase()} Report</h1>
+                        <div class="p-meta">Generated: ${currentDate}</div>
+                    </div>
+                    <div style="margin:20px 0; font-size:18px;">Total Study Hours: <b>${total}</b> (Last ${days} Entries)</div>
+                    <table class="report-table">
+                        <thead><tr><th>Date</th><th>Target</th><th>Achieved</th><th>Rating</th><th>Wasted</th></tr></thead>
+                        <tbody>${rows}</tbody>
+                    </table>
+                </div>
+            `;
+            
+            document.getElementById('printable-area').innerHTML = html;
+            window.print();
+        }
+
+        // TIMER
+        function toggleTimer() {
+            if(tRunning) { clearInterval(tInterval); tRunning=false; document.getElementById('playIcon').className='fas fa-play'; return; }
+            tRunning = true; document.getElementById('playIcon').className='fas fa-pause';
+            if(tSec === 1500 && document.getElementById('timerDisplay').innerText==='25:00') tSec = document.getElementById('customTime').value*60;
+            tInterval = setInterval(() => {
+                if(tSec<=0) { clearInterval(tInterval); alert('Done!'); tRunning=false; }
+                else { tSec--; const m=Math.floor(tSec/60).toString().padStart(2,'0'); const s=(tSec%60).toString().padStart(2,'0'); document.getElementById('timerDisplay').innerText=`${m}:${s}`; }
+            }, 1000);
+        }
+        document.getElementById('customTime').addEventListener('input', function(){ if(!tRunning) tSec=this.value*60; });
+
+        function toggleTheme() {
+            const b = document.body;
+            b.setAttribute('data-theme', b.getAttribute('data-theme')==='light'?'dark':'light');
+        }
+    </script>
+</body>
+</html>
